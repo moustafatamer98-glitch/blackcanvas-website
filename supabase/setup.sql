@@ -956,3 +956,42 @@ create trigger pm_records_dates_guard before update on public.pm_records
 -- insert into public.portal_access (email, apps, is_admin)
 -- values ('you@blackcanvas.live', array['billing','crew','projects','bills','staff'], true)
 -- on conflict (email) do update set apps = excluded.apps, is_admin = true;
+
+-- 16. Quote builder (portal/quoting/): supplier quotes, margins and extras, turned into
+--     draft quotes in Billing. It shows costs and margins, so it follows Billing access.
+create table if not exists public.costing_records (
+  coll       text        not null check (coll = any (array['jobs','settings'])),
+  id         text        not null,
+  data       jsonb       not null default '{}'::jsonb,
+  updated_at timestamptz not null default now(),
+  updated_by uuid        default auth.uid(),
+  primary key (coll, id)
+);
+alter table public.costing_records enable row level security;
+revoke all on public.costing_records from anon;
+grant select, insert, update, delete on public.costing_records to authenticated;
+
+drop policy if exists "costing can read"   on public.costing_records;
+drop policy if exists "costing can add"    on public.costing_records;
+drop policy if exists "costing can change" on public.costing_records;
+drop policy if exists "costing can delete" on public.costing_records;
+create policy "costing can read"   on public.costing_records for select to authenticated using (public.has_app('billing'));
+create policy "costing can add"    on public.costing_records for insert to authenticated with check (public.has_app('billing'));
+create policy "costing can change" on public.costing_records for update to authenticated using (public.has_app('billing')) with check (public.has_app('billing'));
+create policy "costing can delete" on public.costing_records for delete to authenticated using (public.has_app('billing'));
+
+drop trigger if exists costing_records_touch on public.costing_records;
+create trigger costing_records_touch before insert or update on public.costing_records
+  for each row execute function public.touch_record();
+
+-- Suppliers' quote files: a private storage bucket for Billing people only.
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('quote-files', 'quote-files', false, 15728640)
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit;
+
+drop policy if exists "quote files read"   on storage.objects;
+drop policy if exists "quote files add"    on storage.objects;
+drop policy if exists "quote files remove" on storage.objects;
+create policy "quote files read"   on storage.objects for select to authenticated using (bucket_id = 'quote-files' and public.has_app('billing'));
+create policy "quote files add"    on storage.objects for insert to authenticated with check (bucket_id = 'quote-files' and public.has_app('billing'));
+create policy "quote files remove" on storage.objects for delete to authenticated using (bucket_id = 'quote-files' and public.has_app('billing'));

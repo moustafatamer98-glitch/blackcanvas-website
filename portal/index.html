@@ -244,6 +244,12 @@ input[type=checkbox]:disabled{cursor:not-allowed;opacity:.55}
         <p>Quotes and tax invoices in SAR, with VAT, ZATCA QR and PDF export.</p>
         <div class="foot"><span class="chip" style="color:var(--good);border-color:currentColor">Live</span><span class="go">Open →</span></div>
       </a>
+      <a class="tile" href="quoting/" id="tQuoting" data-app="billing" hidden>
+        <span class="ic"><svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 5h22l10 10v13M10 5v46h18"/><path d="M32 5v10h10"/><path d="M18 24h16M18 32h10"/><path d="M42 34v18M33 43h18"/></svg></span>
+        <div><h2>Quote builder</h2></div>
+        <p>Upload supplier quotes, add your margin and extras, and send the client quote to Billing.</p>
+        <div class="foot"><span class="chip" style="color:var(--good);border-color:currentColor">Live</span><span class="go">Open →</span></div>
+      </a>
       <a class="tile" href="crew/" id="tCrew" data-app="crew" hidden>
         <span class="ic"><svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="20" cy="18" r="7"/><path d="M6 46c0-9 6-15 14-15s14 6 14 15"/><circle cx="38" cy="20" r="6"/><path d="M36 31c8 0 14 5 14 14"/><rect x="44" y="6" width="8" height="8" fill="#F04E23" stroke="none"/></svg></span>
         <div><h2>Crew assignment</h2></div>
@@ -360,7 +366,7 @@ input[type=checkbox]:disabled{cursor:not-allowed;opacity:.55}
   var hash = new URLSearchParams(location.hash.replace(/^#/, ""));
   var linkType = hash.get("type");               // "invite" or "recovery" from email links
   var linkError = hash.get("error_description");
-  var nextApp = { billing: "billing", crew: "crew", projects: "projects", bills: "bills", staff: "staff" }[params.get("next")] || "";
+  var nextApp = { billing: "billing", crew: "crew", projects: "projects", bills: "bills", staff: "staff", quoting: "quoting" }[params.get("next")] || "";
   var next = nextApp ? nextApp + "/" : "";
   var noAccess = params.get("noaccess");
 
