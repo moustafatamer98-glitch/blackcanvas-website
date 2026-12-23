@@ -24,18 +24,6 @@
   --d-ember-text:#C23A14; --d-rule:#CFCDC6; --d-soft:#E4E2DC; --d-muted:#5D5E62;
   color-scheme:dark;
 }
-@media (prefers-color-scheme: light){
-  :root:not([data-theme="dark"]){
-    --bg:#F4F3EF; --surface:#FBFAF8; --surface-2:#EAE8E2; --line:#DAD8D1; --line-strong:#B8BABD;
-    --fg:#0B0B0C; --muted:#5D5E62; --ember-text:#C23A14; --good:#1F8A57; --warn:#8F6200; --bad:#C0263F; --info:#3A3A3F;
-    color-scheme:light;
-  }
-}
-:root[data-theme="light"]{
-  --bg:#F4F3EF; --surface:#FBFAF8; --surface-2:#EAE8E2; --line:#DAD8D1; --line-strong:#B8BABD;
-  --fg:#0B0B0C; --muted:#5D5E62; --ember-text:#C23A14; --good:#1F8A57; --warn:#8F6200; --bad:#C0263F; --info:#3A3A3F;
-  color-scheme:light;
-}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font:400 14px/1.5 var(--body);overflow-x:clip;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
