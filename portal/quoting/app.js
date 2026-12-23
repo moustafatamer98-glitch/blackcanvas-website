@@ -150,8 +150,14 @@
       let q = job.quotes.find(x => x.id === quoteId);
       if (!q) { q = blankQuote(); q.supplier = supplierFrom(file.name); job.quotes.push(q); }
       if (path) q.files.push({ path, name: file.name, size: file.size });
-      if (!q.items.length) { q.items = withIds(read.items); q.statedTotal = read.statedTotal; q.statedSubtotal = read.statedSubtotal; }
-      if (!read.items.length) { if (!q.items.length) q.items = [blankItem()]; toast(`${file.name} is attached, but no lines could be read from it. Type them in, or use “Paste lines”.`); }
+      const current = q.items.filter(i => i.desc || Number(i.cost));
+      if (!current.length) { if (read.items.length || !q.items.length) { q.items = withIds(read.items); q.statedTotal = read.statedTotal; q.statedSubtotal = read.statedSubtotal; } }
+      else if (read.items.length && confirm(`Replace the ${current.length} line${current.length === 1 ? "" : "s"} from ${q.supplier || "this supplier"} with the ${read.items.length} read from ${file.name}?\n\nYour section name and margins are kept. Cancel keeps the old lines and only attaches the file.`)) {
+        const merged = Q.mergeRevision(current, withIds(read.items));
+        q.items = merged.items; q.statedTotal = read.statedTotal; q.statedSubtotal = read.statedSubtotal;
+        toast(`Lines replaced.${merged.reset ? ` ${merged.reset} price${merged.reset === 1 ? "" : "s"} you typed no longer applied, so your margin is used there.` : ""}${job.billingDocId ? " Press “Update quote in Billing” to send the change." : ""}`);
+      }
+      if (!read.items.length) { if (!q.items.length) q.items = [blankItem()]; toast(current.length ? `${file.name} is attached, but no lines could be read from it, so the old lines are unchanged.` : `${file.name} is attached, but no lines could be read from it. Type them in, or use “Paste lines”.`); }
       touch();
     }
     render();
@@ -218,7 +224,7 @@
       <button class="x" data-act="del-item" data-q="${qi}" data-i="${ii}" aria-label="Remove line">×</button></div>`).join("");
     return `<section class="card" data-quote="${esc(q.id)}">
       <div class="card-h"><h2>Supplier quote ${qi + 1}</h2><div class="acts">
-        <button class="btn sm" data-act="attach" data-q="${q.id}">Attach file</button><button class="btn sm" data-act="paste" data-q="${q.id}">Paste lines</button>
+        <button class="btn sm" data-act="attach" data-q="${q.id}">Attach or revise</button><button class="btn sm" data-act="paste" data-q="${q.id}">Paste lines</button>
         <button class="btn sm quiet danger" data-act="del-quote" data-q="${qi}">Remove quote</button></div></div>
       ${q.files.length ? `<div class="files">${q.files.map(f => `<button class="file" data-act="file" data-path="${esc(f.path)}">${esc(f.name)} ↗</button>`).join("")}</div>` : ""}
       <div class="grid4">${fld("Supplier (private)", `${p}.supplier`, q.supplier)}${fld("Their quote no.", `${p}.ref`, q.ref)}

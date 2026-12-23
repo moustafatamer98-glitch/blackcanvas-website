@@ -275,6 +275,25 @@
     });
   }
 
+  /* A supplier's revised quote replaces the lines, but keeps what you set on lines that are still there:
+     the margin and detail, and a price you typed if their price hasn't changed. */
+  function mergeRevision(oldItems, newItems) {
+    const key = it => western(it.desc).toLowerCase().replace(/\s+/g, " ").trim();
+    const before = new Map();
+    for (const it of oldItems) { const k = key(it); if (!before.has(k)) before.set(k, []); before.get(k).push(it); }
+    let reset = 0;
+    const items = newItems.map(n => {
+      const o = (before.get(key(n)) || []).shift();
+      if (!o) return n;
+      const out = Object.assign({}, n, { margin: o.margin, detail: n.detail || o.detail });
+      if (!blank(o.price)) { if (round2(o.cost) === round2(n.cost)) out.price = o.price; else reset++; }
+      return out;
+    });
+    /* Typed prices on lines that are gone go with them. */
+    for (const left of before.values()) reset += left.filter(o => !blank(o.price)).length;
+    return { items, reset };
+  }
+
   function csvRows(text) {
     const delim = [",", ";", "\t"].map(d => [d, text.split("\n", 5).join("").split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
     const rows = []; let row = [], cell = "", q = false;
@@ -292,6 +311,6 @@
   /* Text copied from an email, a spreadsheet or a PDF. */
   const textRows = text => String(text).split(/\r?\n/).map(l => l.split(/\t| {3,}|\s*\|\s*/).filter(c => c !== ""));
 
-  const api = { round2, parseNum, sellFromCost, roundUp, compute, billingSections, readQuote, pdfRows, alignRows, csvRows, textRows };
+  const api = { round2, parseNum, sellFromCost, roundUp, compute, billingSections, readQuote, mergeRevision, pdfRows, alignRows, csvRows, textRows };
   if (typeof module !== "undefined") module.exports = api; else root.BCQuote = api;
 })(this);
