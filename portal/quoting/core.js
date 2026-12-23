@@ -33,38 +33,56 @@
     const k = qtyOf(it) * daysOf(it);
     return { unitCost: round2(cost), unitPrice: price, cost: round2(cost * k), sell: round2(price * k) };
   }
-  function itemLine(job, q, it) {
+  function itemLine(job, q, it, f) {
     const cost = unitCost(job, q, it);
-    const price = !blank(it.price) ? round2(it.price) : roundUp(sellFromCost(cost, job.margin.mode, marginFor(job, q, it)), job.rounding);
+    const price = !blank(it.price) ? round2(it.price) : roundUp(sellFromCost(cost, job.margin.mode, marginFor(job, q, it)) * f, job.rounding);
     return line(cost, price, it);
   }
-  function extraLine(job, x) {
+  function extraLine(job, x, f) {
     const cost = num(x.cost);
-    const price = !blank(x.price) ? round2(x.price) : roundUp(sellFromCost(cost, job.margin.mode, blank(x.margin) ? job.margin.value : x.margin), job.rounding);
+    const price = !blank(x.price) ? round2(x.price) : roundUp(sellFromCost(cost, job.margin.mode, blank(x.margin) ? job.margin.value : x.margin) * f, job.rounding);
     return line(cost, price, x);
   }
   /* Everything the screen and the client quote need. Percentage extras (e.g. a management fee)
      are worked out on the supplier lines plus the fixed extras, never on each other. */
-  function compute(job) {
+  function priced(job, f, feeBase) {
     const quotes = (job.quotes || []).map(q => {
-      const lines = (q.items || []).map(it => itemLine(job, q, it));
+      const lines = (q.items || []).map(it => itemLine(job, q, it, f));
       return { lines, cost: round2(lines.reduce((a, l) => a + l.cost, 0)), sell: round2(lines.reduce((a, l) => a + l.sell, 0)) };
     });
-    const extras = (job.extras || []).map(x => x.kind === "percent" ? null : extraLine(job, x));
+    const extras = (job.extras || []).map(x => x.kind === "percent" ? null : extraLine(job, x, f));
     const base = round2(quotes.reduce((a, q) => a + q.sell, 0) + extras.reduce((a, l) => a + (l ? l.sell : 0), 0));
+    /* With prices scaled up (f), a percentage fee is scaled once, along with the lines it's worked out on. */
     (job.extras || []).forEach((x, i) => {
       if (x.kind !== "percent") return;
-      const amt = round2(base * num(x.pct) / 100);
+      const amt = round2(f === 1 ? base * num(x.pct) / 100 : feeBase * num(x.pct) / 100 * f);
       extras[i] = { unitCost: 0, unitPrice: amt, cost: 0, sell: amt };
     });
     const cost = round2(quotes.reduce((a, q) => a + q.cost, 0) + extras.reduce((a, l) => a + l.cost, 0));
     const sell = round2(quotes.reduce((a, q) => a + q.sell, 0) + extras.reduce((a, l) => a + l.sell, 0));
     const vat = round2(sell * num(job.vatRate) / 100);
     const profit = round2(sell - cost);
-    return {
-      quotes, extras, cost, sell, profit, vat, total: round2(sell + vat),
-      marginPct: sell ? round2(profit / sell * 100) : 0, markupPct: cost ? round2(profit / cost * 100) : 0
-    };
+    return { quotes, extras, base, cost, sell, profit, vat };
+  }
+
+  /* Zakat is a hidden cost: job.zakatPct of the profit, built into the calculated prices so the
+     client never sees a line for it. Prices typed by hand are left exactly as typed. */
+  function compute(job) {
+    const plain = priced(job, 1);
+    const zakat = round2(Math.max(0, plain.profit) * num(job.zakatPct) / 100);
+    let t = plain;
+    if (zakat) {
+      const open = l => l && blank(l.price);
+      let spread = 0;
+      (job.quotes || []).forEach((q, i) => (q.items || []).forEach((it, j) => { if (open(it)) spread += plain.quotes[i].lines[j].sell; }));
+      (job.extras || []).forEach((x, i) => { if (x.kind === "percent" || open(x)) spread += plain.extras[i].sell; });
+      if (spread > 0) t = priced(job, 1 + zakat / spread, plain.base);
+    }
+    const profit = round2(t.sell - t.cost - zakat);
+    return Object.assign(t, {
+      zakat, profit, total: round2(t.sell + t.vat),
+      marginPct: t.sell ? round2(profit / t.sell * 100) : 0, markupPct: t.cost ? round2(profit / t.cost * 100) : 0
+    });
   }
 
   /* The sections of the client quote, in Billing's shape. Only client prices go in: no

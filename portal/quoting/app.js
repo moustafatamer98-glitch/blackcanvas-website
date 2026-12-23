@@ -161,7 +161,7 @@
   function newJob() {
     const now = new Date().toISOString();
     S.job = { id: uid(), name: "", clientId: "", client: { company: "", contact: "", email: "", phone: "", vat: "", cr: "", address: "" }, event: { name: "", venue: "", dates: "" },
-      currency: S.settings.currency || "SAR", margin: { mode: "markup", value: 20 }, rounding: 0, vatRate: Number(S.settings.vatRate) || 15, lumpSum: false,
+      currency: S.settings.currency || "SAR", margin: { mode: "markup", value: 20 }, rounding: 0, zakatPct: 2.5, vatRate: Number(S.settings.vatRate) || 15, lumpSum: false,
       quotes: [], extras: [], billingDocId: "", billingNumber: "", createdAt: now, updatedAt: now };
     render(); window.scrollTo(0, 0); touch();
   }
@@ -247,7 +247,7 @@
         <button class="x" data-act="del-extra" data-i="${i}" aria-label="Remove extra">×</button></div>`;
     }).join("");
     return `<section class="card"><div class="card-h"><h2>Extras</h2><div class="acts">
-        <button class="btn sm" data-act="extra" data-kind="fee">Management fee %</button><button class="btn sm" data-act="extra" data-kind="cont">Contingency %</button><button class="btn sm" data-act="extra" data-kind="zakat">Zakat %</button>
+        <button class="btn sm" data-act="extra" data-kind="fee">Management fee %</button><button class="btn sm" data-act="extra" data-kind="cont">Contingency %</button>
         <button class="btn sm" data-act="extra" data-kind="transport">Transport</button><button class="btn sm" data-act="extra" data-kind="crew">Crew</button><button class="btn sm ember" data-act="extra" data-kind="own">Add your own</button></div></div>
       ${job.extras.length ? `<div class="tbl"><div class="ln x-ln"><span class="h">Extra</span><span class="h">Section</span><span class="h r">Qty</span><span class="h">Unit</span><span class="h r">Days</span><span class="h r">Your cost</span><span class="h r">Client price</span><span class="h r">Amount</span><span></span></div>${lines}</div>
         <p class="hint">Leave “Client price” empty to add your margin to the cost.</p>` : `<p class="hint">Anything you add on top of the supplier quotes: fees, transport, your own crew or equipment.</p>`}</section>`;
@@ -269,7 +269,8 @@
           <div class="grid4">${sel("Work it out as", "margin.mode", job.margin.mode, [["markup", "Markup on cost"], ["margin", "Margin on price"]])}
             ${fld("Percent", "margin.value", job.margin.value, { num: true })}
             ${sel("Round unit prices up to", "rounding", job.rounding, [[0, "Don't round"], [1, "1"], [5, "5"], [10, "10"], [50, "50"], [100, "100"]], { num: true })}
-            ${sel("Quote currency", "currency", job.currency, CURRENCIES.map(c => [c, c]))}</div>
+            ${sel("Quote currency", "currency", job.currency, CURRENCIES.map(c => [c, c]))}
+            ${fld("Zakat, % of profit (hidden)", "zakatPct", job.zakatPct, { num: true })}</div>
           <p class="hint" data-out="example"></p></section>
         <div class="drop" id="drop"><b>${S.busy ? esc(S.busy) : "Upload the quotes you received"}</b>
           <p>Drop PDF or Excel files here. Each file becomes a supplier quote. Photos and scans are attached, but you type their lines.</p>
@@ -283,8 +284,8 @@
         <label class="ck"><input type="checkbox" data-f="lumpSum" ${job.lumpSum ? "checked" : ""}>Client sees one price per section</label>
         <button class="btn ember" data-act="send" style="justify-content:center">${job.billingDocId ? "Update quote in Billing" : "Create quote in Billing"}</button>
         ${job.billingDocId ? `<a class="btn" style="justify-content:center;text-decoration:none;color:inherit" href="../billing/#doc=${encodeURIComponent(job.billingDocId)}">Open ${esc(job.billingNumber)}</a>` : ""}
-        <p class="hint">Your client never sees supplier names, their prices or your margin.</p></section></aside></div>
-      <datalist id="secnames">${["Creative & Design", "Production", "Staging & Structures", "Rigging", "Lighting", "Audio", "Video & LED", "Power & Distribution", "Set & Scenic", "Special Effects", "Crew & Labour", "Transport & Logistics", "Management & Services", "Zakat"].map(n => `<option value="${esc(n)}">`).join("")}</datalist>
+        <p class="hint">Your client never sees supplier names, their prices, your margin or Zakat.</p></section></aside></div>
+      <datalist id="secnames">${["Creative & Design", "Production", "Staging & Structures", "Rigging", "Lighting", "Audio", "Video & LED", "Power & Distribution", "Set & Scenic", "Special Effects", "Crew & Labour", "Transport & Logistics", "Management & Services"].map(n => `<option value="${esc(n)}">`).join("")}</datalist>
       <datalist id="units">${["pc", "set", "lot", "day", "hr", "sqm", "m", "crew", "trip", "show"].map(n => `<option value="${n}">`).join("")}</datalist>`;
     refresh();
     window.scrollTo(0, y);
@@ -306,13 +307,14 @@
         ph(`m-${qi}-${ii}`, String(Math.round((own ? real : (q.margin === "" ? Number(job.margin.value) || 0 : q.margin)) * 10) / 10));
         ph(`p-${qi}-${ii}`, String(l.unitPrice));
       });
-      out(`sub-${qi}`, `<span>Your cost ${money(t.quotes[qi].cost)}</span><span>Profit ${money(t.quotes[qi].sell - t.quotes[qi].cost)}</span><b>Client pays ${money(t.quotes[qi].sell)}</b>`);
+      out(`sub-${qi}`, `<span>Your cost ${money(t.quotes[qi].cost)}</span><span>${t.zakat ? "Profit before Zakat" : "Profit"} ${money(t.quotes[qi].sell - t.quotes[qi].cost)}</span><b>Client pays ${money(t.quotes[qi].sell)}</b>`);
       out(`check-${qi}`, checkHtml(q));
     });
     job.extras.forEach((x, i) => { out(`x-${i}`, money(t.extras[i].sell)); if (x.kind !== "percent") ph(`xp-${i}`, String(t.extras[i].unitPrice)); });
     const v = Number(job.margin.value) || 0, ex = Q.sellFromCost(1000, job.margin.mode, v);
     out("example", job.margin.mode === "margin" && v >= 100 ? "A margin on price has to be under 100%." : `A cost of 1,000.00 is priced at ${money(ex)}: ${money(ex - 1000)} profit. A margin typed on a quote or a line replaces this one.`);
     out("sum", `<div><span class="muted">Your cost</span><span>${money(t.cost)}</span></div>
+      ${t.zakat ? `<div><span class="muted">Zakat (hidden)</span><span>${money(t.zakat)}</span></div>` : ""}
       <div class="${t.profit < 0 ? "loss" : "profit"}"><span>Profit</span><span>${money(t.profit)}</span></div>
       <div class="muted"><span>Margin · markup</span><span>${t.marginPct}% · ${t.markupPct}%</span></div>
       <div><span>Price before VAT</span><span>${money(t.sell)}</span></div>
@@ -456,7 +458,6 @@
       const k = b.dataset.kind;
       if (k === "fee") Object.assign(x, { kind: "percent", desc: "Management fee", pct: 10 });
       if (k === "cont") Object.assign(x, { kind: "percent", desc: "Contingency", pct: 5 });
-      if (k === "zakat") Object.assign(x, { kind: "percent", desc: "Zakat", section: "Zakat", pct: 2.5 });
       if (k === "transport") Object.assign(x, { desc: "Transport & logistics", section: "Transport & Logistics", unit: "trip" });
       if (k === "crew") Object.assign(x, { desc: "Crew", section: "Crew & Labour", unit: "crew" });
       job.extras.push(x);
