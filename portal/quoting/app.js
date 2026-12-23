@@ -317,8 +317,8 @@
       out(`check-${qi}`, checkHtml(q));
     });
     job.extras.forEach((x, i) => { out(`x-${i}`, money(t.extras[i].sell)); if (x.kind !== "percent") ph(`xp-${i}`, String(t.extras[i].unitPrice)); });
-    const v = Number(job.margin.value) || 0, ex = Q.sellFromCost(1000, job.margin.mode, v);
-    out("example", job.margin.mode === "margin" && v >= 100 ? "A margin on price has to be under 100%." : `A cost of 1,000.00 is priced at ${money(ex)}: ${money(ex - 1000)} profit. A margin typed on a quote or a line replaces this one.`);
+    const v = Number(job.margin.value) || 0, ex = Q.sellFromCost(1000, job.margin.mode, v), zk = Q.round2(Math.max(0, ex - 1000) * (Number(job.zakatPct) || 0) / 100);
+    out("example", job.margin.mode === "margin" && v >= 100 ? "A margin on price has to be under 100%." : `A cost of 1,000.00 is priced at ${money(ex + zk)}: ${money(ex - 1000)} profit${zk ? ` plus ${money(zk)} Zakat` : ""}. A margin typed on a quote or a line replaces this one.`);
     out("sum", `<div><span class="muted">Your cost</span><span>${money(t.cost)}</span></div>
       ${t.zakat ? `<div><span class="muted">Zakat (hidden)</span><span>${money(t.zakat)}</span></div>` : ""}
       <div class="${t.profit < 0 ? "loss" : "profit"}"><span>Profit</span><span>${money(t.profit)}</span></div>
